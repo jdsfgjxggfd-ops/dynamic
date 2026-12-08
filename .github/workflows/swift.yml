@@ -12,8 +12,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select Latest Xcode (iOS 26 SDK)
+      - name: Check & Select Latest Xcode
         run: |
+          echo "=== Installed Xcodes ==="
+          ls -d /Applications/Xcode*.app
           LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
           echo "Using $LATEST_XCODE"
           sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
