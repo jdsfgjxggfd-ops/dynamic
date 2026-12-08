@@ -7,8 +7,24 @@ struct IslandSpoofApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .preferredColorScheme(.dark)
         }
+    }
+}
+
+extension IslandTint {
+    var displayName: String {
+        switch self {
+        case .mono: return "Mặc định"
+        case .green: return "Xanh lá"
+        case .red: return "Đỏ"
+        case .blue: return "Xanh dương"
+        case .orange: return "Cam"
+        case .purple: return "Tím"
+        }
+    }
+
+    var displayColor: Color {
+        self == .mono ? .primary : color
     }
 }
 
@@ -94,7 +110,7 @@ final class IslandController: ObservableObject {
 
     func start() async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            statusNote = "Hãy bật Live Activities trong Cài đặt iOS"
+            statusNote = "Hãy bật Hoạt động trực tiếp trong Cài đặt iPhone"
             return
         }
 
@@ -160,204 +176,118 @@ struct ContentView: View {
     @StateObject private var controller = IslandController()
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    HStack {
-                        Text("ISLANDSPOOF")
-                            .font(.system(size: 15, weight: .bold, design: .monospaced))
-                            .tracking(2)
-                            .foregroundColor(.white)
-                        Spacer()
-                        Text(controller.isActive ? "ACTIVE" : "IDLE")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundColor(controller.isActive ? .black : .gray)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(controller.isActive ? Color.white : Color(white: 0.09))
-                            .cornerRadius(8)
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Trạng thái") {
+                        Text(controller.isActive ? "Đang bật" : "Đang tắt")
+                            .foregroundStyle(controller.isActive ? .green : .secondary)
                     }
 
-                    VStack(spacing: 12) {
-                        HStack {
-                            Image(systemName: controller.iconName)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(controller.tint.color)
-                            Spacer()
-                            Text(controller.useLiveTimer ? "00:12" : (controller.compactTrailing.isEmpty ? controller.title : controller.compactTrailing))
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                .foregroundColor(controller.tint.color)
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(width: 210, height: 36)
-                        .background(Color(white: 0.04))
-                        .overlay(Capsule().stroke(controller.tint.color.opacity(0.35), lineWidth: 1))
-                        .clipShape(Capsule())
-
-                        Text(controller.statusNote)
-                            .font(.system(size: 12))
-                            .foregroundColor(.gray)
-                            .multilineTextAlignment(.center)
+                    Button {
+                        haptic(.medium)
+                        controller.startOrUpdate()
+                    } label: {
+                        Label(
+                            controller.isActive ? "Cập nhật Dynamic Island" : "Bật Dynamic Island",
+                            systemImage: controller.isActive ? "arrow.triangle.2.circlepath" : "play.fill"
+                        )
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .background(Color(white: 0.07))
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(white: 0.16), lineWidth: 1))
-                    .cornerRadius(16)
 
-                    HStack(spacing: 10) {
-                        Button {
-                            haptic(.medium)
-                            controller.startOrUpdate()
+                    if controller.isActive {
+                        Button(role: .destructive) {
+                            haptic(.light)
+                            Task { await controller.stopAll() }
                         } label: {
-                            Text(controller.isActive ? "CẬP NHẬT TỨC THÌ" : "BẬT DYNAMIC ISLAND")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(.black)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(Color.white)
-                                .cornerRadius(12)
-                        }
-
-                        if controller.isActive {
-                            Button {
-                                haptic(.light)
-                                Task { await controller.stopAll() }
-                            } label: {
-                                Text("TẮT")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 14)
-                                    .background(Color(white: 0.12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(white: 0.22), lineWidth: 1))
-                                    .cornerRadius(12)
-                            }
+                            Label("Tắt Dynamic Island", systemImage: "stop.fill")
                         }
                     }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("MẪU NHANH")
-                            .font(.system(size: 11, weight: .semibold))
-                            .tracking(1.2)
-                            .foregroundColor(.gray)
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                            ForEach(controller.presets) { preset in
-                                Button {
-                                    haptic(.light)
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                        controller.applyPreset(preset)
-                                    }
-                                } label: {
-                                    VStack(spacing: 6) {
-                                        Image(systemName: preset.iconName)
-                                            .font(.system(size: 17))
-                                            .foregroundColor(preset.tint.color)
-                                        Text(preset.name)
-                                            .font(.system(size: 12, weight: .medium))
-                                            .foregroundColor(.white)
-                                            .lineLimit(1)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(Color(white: 0.07))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(white: 0.16), lineWidth: 1))
-                                    .cornerRadius(12)
-                                }
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("TÙY CHỈNH NỘI DUNG")
-                            .font(.system(size: 11, weight: .semibold))
-                            .tracking(1.2)
-                            .foregroundColor(.gray)
-
-                        VStack(spacing: 10) {
-                            minimalTextField("Tiêu đề (khi mở rộng)", text: $controller.title)
-                            minimalTextField("Phụ đề", text: $controller.subtitle)
-                            minimalTextField("Chữ góc phải khi thu gọn", text: $controller.compactTrailing)
-                            minimalTextField("Tên SF Symbol", text: $controller.iconName)
-                        }
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(controller.quickIcons, id: \.self) { symbol in
-                                    let selected = controller.iconName == symbol
-                                    Button {
-                                        haptic(.light)
-                                        controller.iconName = symbol
-                                    } label: {
-                                        Image(systemName: symbol)
-                                            .font(.system(size: 15))
-                                            .foregroundColor(selected ? .black : .white)
-                                            .frame(width: 38, height: 38)
-                                            .background(selected ? Color.white : Color(white: 0.09))
-                                            .cornerRadius(10)
-                                    }
-                                }
-                            }
-                        }
-
-                        HStack(spacing: 8) {
-                            ForEach(IslandTint.allCases) { item in
-                                let selected = controller.tint == item
-                                Button {
-                                    haptic(.light)
-                                    controller.tint = item
-                                } label: {
-                                    Circle()
-                                        .fill(item.color)
-                                        .frame(width: 24, height: 24)
-                                        .overlay(Circle().stroke(Color.white, lineWidth: selected ? 2.5 : 0).padding(-3))
-                                }
-                            }
-                            Spacer()
-                        }
-
-                        Toggle("Đếm giờ chạy thật (Live Timer)", isOn: $controller.useLiveTimer)
-                            .tint(.white)
-                            .font(.system(size: 14))
-
-                        Toggle("Hiện thanh tiến trình", isOn: $controller.showProgress)
-                            .tint(.white)
-                            .font(.system(size: 14))
-
-                        if controller.showProgress {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Tiến trình: \(Int(controller.progress * 100))%")
-                                    .font(.system(size: 12, design: .monospaced))
-                                    .foregroundColor(.gray)
-                                Slider(value: $controller.progress, in: 0...1)
-                                    .tint(controller.tint.color)
-                            }
-                        }
-                    }
-                    .padding(16)
-                    .background(Color(white: 0.07))
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(white: 0.16), lineWidth: 1))
-                    .cornerRadius(16)
+                } footer: {
+                    Text(controller.statusNote)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 10)
-                .padding(.bottom, 36)
+
+                Section("Mẫu nhanh") {
+                    ForEach(controller.presets) { preset in
+                        Button {
+                            haptic(.light)
+                            controller.applyPreset(preset)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: preset.iconName)
+                                    .foregroundStyle(preset.tint.displayColor)
+                                    .frame(width: 24)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(preset.name)
+                                        .foregroundStyle(.primary)
+                                    Text(preset.title)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if controller.title == preset.title && controller.iconName == preset.iconName {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(.tint)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section("Nội dung hiển thị") {
+                    TextField("Tiêu đề (khi mở rộng)", text: $controller.title)
+                    TextField("Phụ đề", text: $controller.subtitle)
+                    TextField("Chữ góc phải khi thu gọn", text: $controller.compactTrailing)
+                    TextField("Tên SF Symbol (vd: phone.fill)", text: $controller.iconName)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+
+                Section("Biểu tượng & Màu sắc") {
+                    LabeledContent("Chọn nhanh icon") {
+                        Menu {
+                            ForEach(controller.quickIcons, id: \.self) { symbol in
+                                Button {
+                                    haptic(.light)
+                                    controller.iconName = symbol
+                                } label: {
+                                    Label(symbol, systemImage: symbol)
+                                }
+                            }
+                        } label: {
+                            Label(controller.iconName, systemImage: controller.iconName)
+                        }
+                    }
+
+                    Picker("Màu nhấn", selection: $controller.tint) {
+                        ForEach(IslandTint.allCases) { item in
+                            Text(item.displayName).tag(item)
+                        }
+                    }
+                }
+
+                Section("Tùy chọn") {
+                    Toggle("Đếm giờ chạy thật (Live Timer)", isOn: $controller.useLiveTimer)
+                    Toggle("Hiện thanh tiến trình", isOn: $controller.showProgress)
+
+                    if controller.showProgress {
+                        VStack(alignment: .leading, spacing: 6) {
+                            LabeledContent("Tiến trình", value: "\(Int(controller.progress * 100))%")
+                            Slider(value: $controller.progress, in: 0...1)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("IslandSpoof")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(controller.isActive ? "Cập nhật" : "Bật") {
+                        haptic(.medium)
+                        controller.startOrUpdate()
+                    }
+                    .fontWeight(.semibold)
+                }
             }
         }
-    }
-
-    private func minimalTextField(_ placeholder: String, text: Binding<String>) -> some View {
-        TextField(placeholder, text: text)
-            .font(.system(size: 14))
-            .foregroundColor(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 11)
-            .background(Color(white: 0.04))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(white: 0.16), lineWidth: 1))
-            .cornerRadius(10)
     }
 
     private func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
